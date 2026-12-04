@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# v5.6.0 runs these 18 default GitHub checks; SBOM and Webhooks are experimental.
+# v5.7.0 runs these 18 default GitHub checks; SBOM and Webhooks are experimental.
 CHECKS = frozenset(
     {
         "Token-Permissions",
@@ -32,8 +32,17 @@ CHECKS = frozenset(
         "Maintained",
     }
 )
+
+
 # The full upstream JSON includes all 18 checks, regardless of SARIF policy.
-VERSION = {"version": "v5.6.0", "commit": "61e84743356275f6ffca23b1b2f2cb945e19eb96"}
+# The pinned action image republishes reviewable builds behind a mutable tag and
+# now serves both while runners finish their cache rollout, so exactly these two
+# reviewed pairs are accepted. Any other version or commit still fails.
+REVIEWED_BUILDS = {
+    ("v5.6.0", "61e84743356275f6ffca23b1b2f2cb945e19eb96"),
+    ("v5.7.0", "d7552fb3cdc05e9f6426177d3328887304fce554"),
+}
+VERSION = {"version": "v5.7.0", "commit": "d7552fb3cdc05e9f6426177d3328887304fce554"}
 PACKAGING_ABSENT = "packaging workflow not detected"
 NOT_APPLICABLE = {
     "Packaging": PACKAGING_ABSENT,
@@ -60,7 +69,7 @@ def validate_check(check: object, seen: set) -> str:
         and check.get("error") is None
     ):
         return name
-    # In pinned v5.6.0 every runtime-error constructor sets score=-1;
+    # In pinned v5.7.0 every runtime-error constructor sets score=-1;
     # JSON2 retains that score even though it omits CheckResult.Error.
     if (
         not isinstance(score, int)
@@ -80,7 +89,15 @@ def validate(result: object, repository: str, commit: str) -> None:
         raise TypeError("Scorecard JSON must be an object")
     if result.get("repo") != {"name": f"github.com/{repository}", "commit": commit}:
         raise ValueError("Scorecard analyzed a different repository or commit")
-    if result.get("scorecard") != VERSION:
+    scorecard = result.get("scorecard")
+    if (
+        not isinstance(scorecard, dict)
+        or (
+            scorecard.get("version"),
+            scorecard.get("commit"),
+        )
+        not in REVIEWED_BUILDS
+    ):
         raise ValueError(
             "Scorecard version changed; revalidate the completeness contract"
         )
