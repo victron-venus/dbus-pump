@@ -457,36 +457,54 @@ class GitHub:
             raise AmbiguousCreate(f"Release create outcome is ambiguous (HTTP {status})")
         require(returncode == 0 and status == 201, "Unexpected release create outcome")
 
-    def create_release_once(self, body: JSONObject) -> JSONObject:
-        """Versioned create only: retain typed ambiguity, never replay the POST."""
+    def _release_create_request(
+        self, body: JSONObject
+    ) -> subprocess.CompletedProcess[bytes]:
+        """Run the single create POST, translating a timeout without replaying it."""
         command = ["gh", "api", "--hostname", GITHUB_HOSTNAME, "--include",
                    "--method", "POST", "--input", "-", "--", f"{self.base}/releases"]
         try:
-            result = subprocess.run(  # nosec B603
+            return subprocess.run(  # nosec B603
                 command, input=json_bytes(body), capture_output=True, check=False, timeout=120,
             )
         except subprocess.TimeoutExpired as error:
             if self._release_create_denied(error.stdout or b"", error.stderr or b""):
                 raise GitHubError("Release create timed out with a denial") from error
             raise AmbiguousCreate("Release create response timed out") from error
-        denied = self._release_create_denied(result.stdout or b"", result.stderr or b"")
-        transport = self._release_create_transport(result)
+
+    @staticmethod
+    def _release_create_framing(
+        result: subprocess.CompletedProcess[bytes], denied: bool, transport: bool
+    ) -> tuple[int, bytes]:
+        """Decode response framing, retaining typed ambiguity only when replay is unsafe."""
         try:
-            status, raw = github_http_response(result.stdout or b"")
+            return github_http_response(result.stdout or b"")
         except GitHubError as error:
             if transport and not denied:
                 raise AmbiguousCreate("Release create response framing was lost") from error
             raise GitHubError("Release create response framing failed") from error
-        if denied or 400 <= status < 500:
-            raise GitHubError("Release create was rejected")
-        self._release_create_outcome(status, result.returncode, transport)
+
+    @staticmethod
+    def _release_create_payload(raw: bytes) -> object:
+        """Decode the create body; only lost JSON framing is ambiguous."""
         try:
-            release = parse_json(raw, "release create")
+            return parse_json(raw, "release create")
         except ReleaseError as error:
             # Duplicate keys/semantic failures are not response-loss permission.
             if isinstance(error.__cause__, (json.JSONDecodeError, UnicodeDecodeError)):
                 raise AmbiguousCreate("Release create response JSON was lost") from error
             raise
+
+    def create_release_once(self, body: JSONObject) -> JSONObject:
+        """Versioned create only: retain typed ambiguity, never replay the POST."""
+        result = self._release_create_request(body)
+        denied = self._release_create_denied(result.stdout or b"", result.stderr or b"")
+        transport = self._release_create_transport(result)
+        status, raw = self._release_create_framing(result, denied, transport)
+        if denied or 400 <= status < 500:
+            raise GitHubError("Release create was rejected")
+        self._release_create_outcome(status, result.returncode, transport)
+        release = self._release_create_payload(raw)
         require(isinstance(release, dict), "Invalid release create response")
         return cast(JSONObject, release)
 
