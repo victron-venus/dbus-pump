@@ -28,7 +28,12 @@ def native_services(monkeypatch):
             assert not self.registered
             if state.failure and self.service_name.endswith("startstop2"):
                 raise ValueError("invalid initialization")
-            super().add_path(path, value, description, writeable, onchangecallback, **kwargs)
+            super().add_path(
+                path,
+                value,
+                onchangecallback=onchangecallback,
+                **kwargs,
+            )
 
         def register(self):
             assert not self.registered

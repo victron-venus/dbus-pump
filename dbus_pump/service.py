@@ -46,8 +46,6 @@ class NullDbusService:
         self,
         path,
         value,
-        description="",
-        writeable=False,
         onchangecallback=None,
         gettextcallback=None,
         **_kw,
@@ -172,7 +170,7 @@ class WaterSystemServices:
         self.tank.add_path("/Remaining", 0.0)
         self.tank.add_path(
             "/Status",
-            0,  # 0 = OK
+            0,  # status zero means OK
             gettextcallback=enum_text({0: "tank.status.ok", 4: "tank.status.unknown_sensor"}),
         )
 
