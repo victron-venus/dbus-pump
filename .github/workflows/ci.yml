@@ -2,10 +2,6 @@ name: CI
 
 on:
   workflow_call:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -15,38 +11,49 @@ jobs:
     name: CI
     # Reusable workflows must be called at the JOB level (no runs-on/steps);
     # a step-level `uses` of a workflow_call workflow is rejected by GitHub.
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/python-ci.yml@5b18667880c7a0154b7c7e6686042eff5f47cdb7
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/python-ci.yml@815827a27674ca813f66757fbdba2ac60e729e26 # main
     with:
-      python-version: '3.11'
+      use-uv-lock: true
+      dependency-extras: "dev"
+      build-dependency-group: build
+      python-version: '3.12.13'
       # mypy has pre-existing errors (Venus OS imports without stubs); tracked separately
       run-type-check: false
-      coverage-threshold: 60
+      coverage-threshold: 80
+      test-args: "tests/ .github/release-tests/ .github/workflow-tests/ --cov=scripts"
 
   locked-tests:
     name: Locked dependency tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((vars.CI_RUNNER_MODE == 'self-hosted' || vars.CI_RUNNER_MODE == 'k3s') && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && (vars.CI_RUNNER_LABELS || '[]') || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Python
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0081d67478d79c6982d # v6.2.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.11'
+          python-version: '3.12.13'
       - name: Set up uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.4"
       # Install dependency wheels only; test the checked-out source without build hooks.
       # The existing reusable job separately validates editable project installation.
       - name: Install locked development dependencies
         run: uv sync --locked --extra dev --no-build --no-install-project
-      - name: Test with existing coverage threshold
-        run: .venv/bin/python -m pytest tests/ --cov=dbus_pump --cov-report=xml --cov-fail-under=60
+      - name: Test application and release tooling with measured coverage
+        run: .venv/bin/python -m pytest tests/ .github/release-tests/ .github/workflow-tests/ --cov --cov-report=xml --cov-fail-under=80
 
   validate-secrets-template:
     name: Validate secrets template
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((vars.CI_RUNNER_MODE == 'self-hosted' || vars.CI_RUNNER_MODE == 'k3s') && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && (vars.CI_RUNNER_LABELS || '[]') || '["ubuntu-latest"]') }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -56,7 +63,8 @@ jobs:
       - name: Check local_config.example.py has no real values
         run: |
           if grep -E '(token|password|secret|key)\s*=\s*["\x27][^"\x27]{8,}' local_config.example.py | grep -v 'your_'; then
-            echo "ERROR: local_config.example.py may contain real values"
+            echo "ERROR: local_config.example.py may contain real values" >&2
             exit 1
           fi
           echo "OK: local_config.example.py looks like a template"
+    timeout-minutes: 30

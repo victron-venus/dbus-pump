@@ -4,6 +4,7 @@
     "dbus_pump",
     "setup",
     "update.sh",
+    "boot.sh",
     "restart.sh",
     "services",
     "gitHubInfo",
@@ -12,6 +13,19 @@
     "pyproject.toml",
     "uv.lock",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    ".python-version",
+    "install.py",
+    "README.ru.md",
+    "README.de.md",
+    "README.nl.md",
+    "docs",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "RELEASING.md",
+    "ROADMAP.md",
+    "GOVERNANCE.md",
+    "CODE_OF_CONDUCT.md"
   ]
 }

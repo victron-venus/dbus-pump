@@ -28,7 +28,12 @@ def native_services(monkeypatch):
             assert not self.registered
             if state.failure and self.service_name.endswith("startstop2"):
                 raise ValueError("invalid initialization")
-            super().add_path(path, value, description, writeable, onchangecallback, **kwargs)
+            super().add_path(
+                path,
+                value,
+                onchangecallback=onchangecallback,
+                **kwargs,
+            )
 
         def register(self):
             assert not self.registered
@@ -72,7 +77,7 @@ def test_native_group_registers_complete_paths_once_on_private_buses(native):
     for snapshot in native.snapshots[1:]:
         assert snapshot["/ActiveTankService"] == water.tank.service_name
         assert snapshot["/Mode"] == 0
-        assert snapshot["/State"] == 0
+        assert snapshot["/State"] is None
     water.register()
     assert len(native.snapshots) == 3
 
