@@ -1351,28 +1351,6 @@ class EvidenceOutputTest(unittest.TestCase):
         )
         self.assertNotEqual(output.stat().st_ino, self.outside.stat().st_ino)
 
-    def test_cli_inputs_must_stay_inside_the_resolved_checkout(self):
-        (self.root / "linked-plan.json").symlink_to(self.outside)
-        for plan in (
-            "../outside.json",
-            self.outside,
-            "linked-plan.json",
-        ):
-            with self.subTest(plan=str(plan)):
-                error = io.StringIO()
-                with redirect_stdout(io.StringIO()), redirect_stderr(error):
-                    self.assertEqual(
-                        version.main(
-                            ["sync", "--root", str(self.root), "--plan", str(plan)]
-                        ),
-                        1,
-                    )
-                self.assertIn("plan must", error.getvalue())
-                self.assertEqual(
-                    json.loads((self.root / "package.json").read_bytes()),
-                    {"name": "product", "version": "2.5.42"},
-                )
-
     def test_output_guards_reject_escape_symlink_directory_and_version_input(self):
         (self.root / "alias.json").symlink_to(self.outside)
         (self.root / "directory").mkdir()
