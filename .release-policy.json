@@ -90,5 +90,8 @@
       "codeql.yml",
       "docs.yml"
     ]
+  },
+  "release_concurrency": {
+    "queue": "single"
   }
 }
