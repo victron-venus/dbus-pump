@@ -403,8 +403,7 @@ def _kill_live_owned_leader(
 def _live_group_members(pgid: int) -> set[int] | None:
     """Live members of pgid, or None when the host cannot list them."""
     try:
-        # Fixed local argv; the only variable is this runner's own group ID.
-        listing = subprocess.run(  # nosec B603, B607
+        listing = subprocess.run(
             ["ps", "-o", "pid=,stat=", "-g", str(pgid)],
             capture_output=True, text=True, timeout=CLEANUP_TIMEOUT_SECONDS, check=False,
         )
