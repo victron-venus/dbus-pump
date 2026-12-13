@@ -7,10 +7,10 @@ cd "$(dirname "$0")/.."
 python_bin="${CI_PYTHON:-$PWD/.venv-ci/bin/python}"
 python_version="3.12.13"
 if [[ "${1:-}" == --install ]]; then
-  # The same two uv sync calls python-ci.yml runs: wheel-only build backends first,
-  # then the locked extras and group with build isolation disabled.
-  UV_PROJECT_ENVIRONMENT=.venv-ci uv sync --locked --only-group build --no-install-workspace --no-install-local --no-build --python "$python_version"
-  UV_PROJECT_ENVIRONMENT=.venv-ci uv sync --locked --extra dev --group build --no-build-isolation --python "$python_version"
+  # The locked extras and group python-ci.yml installs. The checkout itself is not
+  # built or installed: `python -m pytest` already puts the repository root on
+  # sys.path, and a build hook must never run from this environment.
+  UV_PROJECT_ENVIRONMENT=.venv-ci uv sync --locked --no-build --no-install-project --extra dev --group build --python "$python_version"
   # Tools the workflow installs in its own jobs: Bandit for release-security.yml and
   # twine for the local candidate packaging flow documented in docs/release-packaging.md.
   uv pip install --python "$python_bin" --require-hashes --only-binary=:all: -r .github/requirements-bandit-1.9.2.txt
