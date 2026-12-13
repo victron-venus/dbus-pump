@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 # Install once with --install, then run the same lint/type/test commands used by CI.
+# The install mirrors .github/workflows/ci.yml: python-ci.yml with use-uv-lock,
+# extras "dev", dependency group "build" and Python 3.12.13, resolved from uv.lock.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python_bin="${CI_PYTHON:-$PWD/.venv-ci/bin/python}"
+python_version="3.12.13"
 if [[ "${1:-}" == --install ]]; then
-  uv venv .venv-ci --python 3.12.13
-  uv pip install --python "$python_bin" -e ".[dev]" ruff mypy pytest-cov bandit==1.9.2 build==1.2.2.post1 twine==6.1.0
+  # The same two uv sync calls python-ci.yml runs: wheel-only build backends first,
+  # then the locked extras and group with build isolation disabled.
+  UV_PROJECT_ENVIRONMENT=.venv-ci uv sync --locked --only-group build --no-install-workspace --no-install-local --no-build --python "$python_version"
+  UV_PROJECT_ENVIRONMENT=.venv-ci uv sync --locked --extra dev --group build --no-build-isolation --python "$python_version"
+  # Tools the workflow installs in its own jobs: Bandit for release-security.yml and
+  # twine for the local candidate packaging flow documented in docs/release-packaging.md.
+  uv pip install --python "$python_bin" --require-hashes --only-binary=:all: -r .github/requirements-bandit-1.9.2.txt
+  uv pip install --python "$python_bin" twine==6.1.0
   exit 0
 fi
 if [[ ! -x "$python_bin" ]]; then
@@ -20,4 +29,4 @@ if [[ "${1:-}" == security ]]; then
 fi
 "$python_bin" -m ruff check .
 "$python_bin" -m ruff format --check .
-"$python_bin" -m pytest tests/ .github/release-tests/ .github/workflow-tests/ --cov --cov-report=term-missing --cov-fail-under=80
+"$python_bin" -m pytest tests/ .github/release-tests/ .github/workflow-tests/ --cov=scripts --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=80
