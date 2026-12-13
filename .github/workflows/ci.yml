@@ -16,7 +16,7 @@ jobs:
     name: CI
     # Reusable workflows must be called at the JOB level (no runs-on/steps);
     # a step-level `uses` of a workflow_call workflow is rejected by GitHub.
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/runner-ladder.yml@a1cdada99d267dc71fb75e443fa80cc2eef7647d
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/runner-ladder.yml@2ebd42795e5e54f388e1174ccb6ba9f5b2778d9f
     with:
       gate-name: CI
       python-version: '3.12.13'
