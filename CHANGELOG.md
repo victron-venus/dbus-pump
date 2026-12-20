@@ -1,6 +1,20 @@
 # Changelog
 
-## [0.1.13] - Unreleased
+## [0.1.14] - Unreleased
+
+### Changed
+
+- ci: render the toolkit pin at e8b0536b (#244)
+
+### Upgrade
+
+TODO(release-owner)
+
+### Security
+
+TODO(release-owner)
+
+## [0.1.13] - 2026-12-20
 
 ### Changed
 
